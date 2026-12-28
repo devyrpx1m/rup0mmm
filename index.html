@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#09090b">
 <title>rup0mm soundlab</title>
+<link rel="icon" href="data:,">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;margin:0}
@@ -154,24 +155,24 @@ async function presence(){
   if(busy)return;busy=true;
   let found=null;
   try{
-    const {data:d}=await get('https://api.lanyard.rest/v1/users/'+ID);
+    const {data:d}=await get('https://api.lanyard.rest/v1/users/'+ID+'?_='+Date.now());
     showDiscord(d);
-    const other=d.activities.find(a=>a.type===2);
+    const other=(d.activities||[]).find(a=>a.type===2);
     if(d.listening_to_spotify&&d.spotify)found=d.spotify;
     else if(other)found={song:other.details||other.name,artist:other.state||'',timestamps:other.timestamps};
   }catch{$('dtitle').textContent='Discord unavailable'}
   if(!found)try{
     const {item:c}=await get(API+'/streams/current?_='+Date.now());
-    if(c?.isPlaying&&c.progressMs<c.track.durationMs-1000){
+    if(c?.isPlaying&&c.track&&c.progressMs<c.track.durationMs-1000){
       const start=Date.now()-c.progressMs;
       found={song:c.track.name,artist:names(c.track),album_art_url:art(c.track),timestamps:{start,end:start+c.track.durationMs}};
     }
   }catch{}
-  if(found?.timestamps?.end<=Date.now())found=null;
+  if(found?.timestamps?.end&&found.timestamps.end<=Date.now())found=null;
   song=found;busy=false;
   $('state').textContent='spotify / '+(found?'playing':'idle');
   $('title').textContent=found?found.song:'nothing playing right now';
-  $('artist').textContent=found?found.artist:'when you play something, it’ll show here.';
+  $('artist').textContent=found?(found.artist||'').replace(/;\s*/g,', '):'when you play something, it’ll show here.';
   $('art').innerHTML=found?.album_art_url?`<img src="${esc(found.album_art_url)}" alt="">`:'♫';
 }
 const mmss=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
