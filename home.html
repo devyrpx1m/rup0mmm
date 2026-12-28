@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="description" content="rphvvs — personal corner of the internet">
+<title>rphvvs — home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0a;--line:rgba(255,255,255,.08);--text:#ececec;--muted:#8a8a8a;--soft:#b8b8b8;--accent:#b8a5dc;--accent-bright:#d1c0f1;--green:#9bc9a7;--mono:"DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;--sans:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;overflow-x:clip;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.page{position:relative;width:min(900px,calc(100% - 40px));margin:0 auto;z-index:1}
+.ambient{display:none}
+.a1{width:300px;height:300px;background:#9274c5;top:15%;left:-220px}
+.a2{width:260px;height:260px;background:#6e8d91;right:-210px;top:55%}
+.topbar{height:82px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+.wordmark{font-size:17px;font-weight:800;letter-spacing:-.8px;text-decoration:none}
+.dot{color:var(--accent)}
+.topbar-right{display:flex;align-items:center;gap:14px;color:var(--muted);font:11px var(--mono);letter-spacing:.04em}
+.sites{display:flex;gap:3px;padding:4px;border-radius:10px;background:#121212;border:1px solid rgba(255,255,255,.07)}
+.sites a{padding:4px 10px;border-radius:7px;text-decoration:none;color:var(--muted);font:10px var(--mono);white-space:nowrap;transition:.2s}
+.sites a:hover{color:var(--text)}
+.sites a.on{color:#09090b;background:var(--accent)}
+.system-label{display:flex;align-items:center;gap:8px}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 10px rgba(155,201,167,.65)}
+.vr{height:14px;width:1px;background:var(--line)}
+.clock{min-width:40px;text-align:right}
+.intro{display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:end;padding:75px 0 60px}
+.eyebrow,.micro,.rule,.kicker,.live{font:10px var(--mono);letter-spacing:.16em;color:var(--muted)}
+.eyebrow{display:flex;align-items:center;gap:10px;margin:0 0 23px}
+.eline{width:23px;height:1px;background:var(--accent)}
+h1{margin:0;font-size:clamp(38px,7vw,65px);line-height:1.06;letter-spacing:-.075em;font-weight:600}
+h1 span{color:var(--accent)}
+.cursor{display:inline-block;width:.09em;height:.8em;margin-left:.08em;background:var(--accent);vertical-align:-.04em;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.bio{color:var(--muted);font:15px var(--mono);margin:0}
+.bio b{color:var(--green);font-weight:400}
+.glass{background:#121212;border:1px solid rgba(255,255,255,.07)}
+.profile{border-radius:12px;padding:18px 19px 16px}
+.ptop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font:10px var(--mono);text-transform:uppercase}
+.pill i{width:6px;height:6px;border-radius:50%;background:#777}
+.online i{background:var(--green);box-shadow:0 0 8px var(--green)}
+.idle i{background:#d9bd83}
+.dnd i{background:#d98787}
+.pmain{display:flex;align-items:center;gap:13px;margin-top:20px}
+.avatar{width:48px;height:48px;position:relative;flex:0 0 auto}
+.avatar img,.afb{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.afb{display:grid;place-items:center;background:#1c1c1c;color:#e4e4e4;font-size:20px}
+.astatus{position:absolute;width:12px;height:12px;right:0;bottom:0;border:2px solid #121212;border-radius:50%;background:#777}
+.astatus.online{background:var(--green)}.astatus.idle{background:#d9bd83}.astatus.dnd{background:#d98787}
+.ptext{min-width:0}
+.ptext h2{font-size:14px;margin:0 0 4px;font-weight:700;overflow-wrap:anywhere}
+.ptext p{margin:0;font:11px var(--mono);color:var(--muted)}
+.icon-link{margin-left:auto;text-decoration:none;color:var(--muted);border:1px solid var(--line);width:28px;height:28px;display:grid;place-items:center;border-radius:7px;transition:.2s}
+.icon-link:hover,.social:hover{border-color:rgba(184,165,220,.5);color:var(--accent-bright);transform:translateY(-2px)}
+.note{margin:15px 0 0;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font:11px var(--mono)}
+.rule{display:flex;align-items:center;gap:13px;margin:12px 0 17px}
+.rule>span:first-child{color:var(--accent)}
+.fill{height:1px;flex:1;background:var(--line)}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--green)}
+.live i{width:5px;height:5px;background:var(--green);border-radius:50%;box-shadow:0 0 8px var(--green)}
+.action{color:var(--muted);text-decoration:none;transition:color .2s}
+.action:hover,.tlink:hover{color:var(--accent-bright)}
+.music{min-height:218px;padding:23px;display:grid;grid-template-columns:170px 1fr;gap:25px;border-radius:13px;position:relative;overflow:hidden}
+.art{position:relative;width:170px;height:170px;overflow:hidden;border-radius:8px;background:#161616}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.aph{height:100%;display:grid;place-items:center;color:rgba(220,207,242,.65);font-size:52px;background:#1a1a1a}
+.shine{display:none}
+.minfo{min-width:0;display:flex;flex-direction:column;justify-content:center;position:relative;z-index:1}
+.kicker{display:flex;align-items:center;gap:9px;color:var(--accent)}
+.eq{height:13px;display:flex;align-items:center;gap:2px}
+.eq i{display:block;width:2px;height:5px;border-radius:2px;background:var(--accent)}
+.eq i:nth-child(2){height:11px}.eq i:nth-child(3){height:7px}.eq i:nth-child(4){height:9px}
+.eq.on i{animation:eq .75s ease-in-out infinite alternate}
+.eq.on i:nth-child(2){animation-delay:.2s}.eq.on i:nth-child(3){animation-delay:.4s}.eq.on i:nth-child(4){animation-delay:.1s}
+@keyframes eq{to{transform:scaleY(.35)}}
+.minfo h2{font-size:clamp(16px,2.5vw,21px);letter-spacing:-.04em;margin:13px 0 5px;line-height:1.3;overflow-wrap:anywhere}
+.artist{margin:0;color:var(--muted);font-size:12px}
+.progress{margin-top:23px}
+.track{height:3px;background:rgba(255,255,255,.1);border-radius:10px;overflow:hidden}
+.track span{display:block;width:0;height:100%;background:var(--accent);border-radius:inherit;transition:width .5s linear}
+.times{display:flex;justify-content:space-between;color:var(--muted);font:10px var(--mono);margin-top:7px}
+.tlink{margin-top:15px;font:10px var(--mono);color:var(--soft);text-decoration:none;transition:color .2s;width:fit-content}
+.tlink span{color:var(--accent)}
+.orbit{position:absolute;width:240px;height:240px;border:1px solid rgba(255,255,255,.04);border-radius:50%;right:-100px;bottom:-160px;pointer-events:none}
+.anime{padding:7px 0 2px}
+.ahead{display:flex;align-items:end;justify-content:space-between;gap:15px;margin-bottom:17px}
+.ahead h2{font-size:20px;letter-spacing:-.055em;margin:0;font-weight:600}
+.ahead p{color:var(--muted);font-size:11px;margin:6px 0 0}
+.ahead .micro{white-space:nowrap}
+.ahead.sub{margin-top:26px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.item{display:flex;gap:13px;min-width:0;padding:11px;border-radius:9px;text-decoration:none;transition:border-color .2s,transform .2s}
+.item:hover{border-color:rgba(184,165,220,.45);transform:translateY(-2px)}
+.cover{width:61px;height:82px;flex:0 0 auto;border-radius:5px;object-fit:cover;background:#1a1a1a}
+.ainfo{min-width:0;display:flex;flex-direction:column;justify-content:center}
+.ainfo b{font-size:12px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.ainfo small{color:var(--muted);font:10px var(--mono);margin-top:8px}
+.msg{grid-column:1/-1;min-height:82px;padding:20px;border-radius:9px;display:flex;align-items:center;gap:11px;color:var(--muted);font:11px var(--mono)}
+.loader{width:13px;height:13px;border:1px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.socials{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.social{min-width:0;display:flex;align-items:center;gap:10px;padding:14px 12px;border-radius:9px;text-decoration:none;transition:.2s}
+.sym{color:var(--accent);font-size:18px}
+.social b,.social small{display:block}
+.social b{font-size:12px;font-weight:600}
+.social small{color:var(--muted);font:10px var(--mono);margin-top:4px;overflow:hidden;text-overflow:ellipsis}
+.arrow{margin-left:auto;color:var(--muted);font-size:11px}
+.footer{display:flex;justify-content:space-between;gap:15px;margin-top:65px;padding:20px 0 28px;border-top:1px solid var(--line);color:var(--soft);font:10px var(--mono)}
+.muted{color:var(--muted)}
+.fr{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.fr .sdot{width:5px;height:5px}
+@media(max-width:680px){
+.page{width:min(100% - 30px,500px)}
+.topbar{height:68px}
+.system-label,.vr{display:none}
+.intro{grid-template-columns:1fr;gap:27px;padding:54px 0 45px}
+.music{grid-template-columns:112px 1fr;gap:16px;padding:15px;min-height:160px}
+.art{width:112px;height:112px;align-self:center}
+.minfo h2{font-size:15px;margin-top:9px}
+.progress{margin-top:15px}.tlink{margin-top:11px}
+.grid{grid-template-columns:1fr}
+.socials{grid-template-columns:repeat(2,1fr)}
+.footer{margin-top:45px;flex-direction:column;gap:8px}
+}
+@media(max-width:420px){
+.clock{display:none}
+.music{grid-template-columns:88px 1fr;gap:12px}
+.art{width:88px;height:88px}
+.social{padding:12px 9px;gap:7px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="ambient a1"></div><div class="ambient a2"></div>
+<main class="page">
+  <header class="topbar">
+    <a class="wordmark" href="#" aria-label="rphvvs home">rphvvs<span class="dot">.</span></a>
+    <div class="topbar-right">
+      <nav class="sites" aria-label="Sites">
+        <a href="./home.html" class="on">1 · home</a>
+        <a href="./">2 · soundlab</a>
+      </nav>
+      <span class="system-label"><span class="sdot"></span> personal space</span>
+      <span class="vr"></span>
+      <span class="clock" id="clock">--:--</span>
+    </div>
+  </header>
+
+  <section class="intro">
+    <div>
+      <p class="eyebrow"><span class="eline"></span> USER PROFILE / 001</p>
+      <p class="bio">~yearn..</p>
+    </div>
+    <div class="profile glass">
+      <div class="ptop">
+        <span class="micro">DISCORD PRESENCE</span>
+        <span class="pill" id="dpill"><i></i><span>connecting</span></span>
+      </div>
+      <div class="pmain">
+        <div class="avatar">
+          <img id="davatar" alt="Discord avatar" hidden>
+          <div class="afb" id="afb">r</div>
+          <span class="astatus" id="astatus"></span>
+        </div>
+        <div class="ptext"><h2 id="dname">rphvvs</h2><p id="dhandle">@rphvvs</p></div>
+        <a class="icon-link" href="https://discord.com/users/1174358581622083605" target="_blank" rel="noopener noreferrer" aria-label="Open Discord profile">↗</a>
+      </div>
+      <p class="note" id="note">checking presence…</p>
+    </div>
+  </section>
+
+  <div class="rule"><span>01</span><span>NOW PLAYING</span><span class="fill"></span><span class="live"><i></i> LIVE</span></div>
+  <section class="music glass">
+    <div class="art">
+      <img id="cover-art" alt="Current album artwork" hidden>
+      <div class="aph" id="aph"><span>♫</span></div>
+      <div class="shine"></div>
+    </div>
+    <div class="minfo">
+      <div class="kicker"><span class="eq" id="eq"><i></i><i></i><i></i><i></i></span><span id="mstate">SPOTIFY / IDLE</span></div>
+      <h2 id="tname">nothing playing right now</h2>
+      <p class="artist" id="tartist">when you play something, it’ll show here.</p>
+      <div class="progress">
+        <div class="track"><span id="mprog"></span></div>
+        <div class="times"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+      </div>
+      <a class="tlink" id="tlink" href="https://open.spotify.com/user/31ywn5yghiigrm3luszo6g63fsci" target="_blank" rel="noopener noreferrer">open spotify profile <span>↗</span></a>
+    </div>
+    <div class="orbit"></div>
+  </section>
+
+  <div class="rule"><span>02</span><span>ANIME &amp; MANGA LOG</span><span class="fill"></span><a class="action" href="https://anilist.co/user/yrpx1m/" target="_blank" rel="noopener noreferrer">ANILIST ↗</a></div>
+  <section class="anime">
+    <div class="ahead">
+      <div><h2>currently watching<span class="dot">.</span></h2><p>a little update from my list.</p></div>
+      <span class="micro" id="acount">LOADING LIST</span>
+    </div>
+    <div class="grid" id="agrid"><div class="msg glass"><span class="loader"></span> fetching anilist data…</div></div>
+    <div class="ahead sub">
+      <div><h2>currently reading<span class="dot">.</span></h2><p>what i’m reading right now.</p></div>
+      <span class="micro" id="mcount">LOADING LIST</span>
+    </div>
+    <div class="grid" id="mgrid"><div class="msg glass"><span class="loader"></span> fetching anilist data…</div></div>
+  </section>
+
+  <div class="rule"><span>03</span><span>ELSEWHERE</span><span class="fill"></span></div>
+  <section class="socials">
+    <a class="social glass" href="https://discord.com/users/1174358581622083605" target="_blank" rel="noopener noreferrer"><span class="sym">⌁</span><span><b>discord</b><small>rphvvs</small></span><span class="arrow">↗</span></a>
+    <a class="social glass" href="https://www.instagram.com/rup0mmm?lqvp=M2twYjdrOTFqYjRx" target="_blank" rel="noopener noreferrer"><span class="sym">◎</span><span><b>instagram</b><small>@rup0mmm</small></span><span class="arrow">↗</span></a>
+    <a class="social glass" href="https://open.spotify.com/user/31ywn5yghiigrm3luszo6g63fsci" target="_blank" rel="noopener noreferrer"><span class="sym">♫</span><span><b>spotify</b><small>listen along</small></span><span class="arrow">↗</span></a>
+    <a class="social glass" href="https://anilist.co/user/yrpx1m/" target="_blank" rel="noopener noreferrer"><span class="sym">▤</span><span><b>anilist</b><small>yrpx1m</small></span><span class="arrow">↗</span></a>
+  </section>
+
+  <footer class="footer">
+    <span>rphvvs <span class="muted">/ built in a quiet corner</span></span>
+    <span class="fr"><span class="sdot"></span> running on the web</span>
+  </footer>
+</main>
+
+<script>
+const CFG = {
+  discordId: "1174358581622083605",
+  anilist: "yrpx1m",
+  spotify: "https://open.spotify.com/user/31ywn5yghiigrm3luszo6g63fsci"
+};
+const $ = (id) => document.getElementById(id);
+const txt = (v, f = "") => (typeof v === "string" && v.trim() ? v : f);
+const fmt = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+};
+
+async function getJSON(url, opts = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url, { ...opts, signal: ctrl.signal });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+
+// Swap an <img> and its fallback only when the source really changes (no flicker on polls).
+function setImg(img, fallback, src) {
+  if (!src) { img.removeAttribute("src"); img.dataset.src = ""; img.hidden = true; fallback.hidden = false; return; }
+  if (img.dataset.src === src) return;
+  img.dataset.src = src;
+  img.onload = () => { img.hidden = false; fallback.hidden = true; };
+  img.onerror = () => { img.hidden = true; fallback.hidden = false; };
+  img.src = src;
+}
+
+const STATUS = { online: "online", idle: "idle", dnd: "do not disturb", offline: "offline" };
+function setStatus(status) {
+  const v = STATUS[status] ? status : "offline";
+  $("dpill").className = "pill " + v;
+  $("astatus").className = "astatus " + v;
+  $("dpill").querySelector("span").textContent = STATUS[v];
+}
+
+let track = null, loaded = false;
+
+function renderTrack(data) {
+  const sp = data && data.spotify;
+  if (!(data && data.listening_to_spotify && sp)) {
+    track = null;
+    $("mstate").textContent = "SPOTIFY / IDLE";
+    $("tname").textContent = "nothing playing right now";
+    $("tartist").textContent = "when you play something, it’ll show here.";
+    setImg($("cover-art"), $("aph"), "");
+    $("mprog").style.width = "0%";
+    $("elapsed").textContent = "0:00";
+    $("duration").textContent = "0:00";
+    $("tlink").href = CFG.spotify;
+    $("eq").classList.remove("on");
+    return;
+  }
+  const now = Date.now();
+  track = { start: sp.timestamps?.start || now, end: sp.timestamps?.end || now };
+  $("mstate").textContent = "SPOTIFY / NOW PLAYING";
+  $("tname").textContent = txt(sp.song, "unknown track");
+  $("tartist").textContent = txt(sp.artist, "unknown artist").replace(/;\s*/g, ", ");
+  $("eq").classList.add("on");
+  setImg($("cover-art"), $("aph"), sp.album_art_url);
+  $("tlink").href = sp.track_id ? "https://open.spotify.com/track/" + encodeURIComponent(sp.track_id) : CFG.spotify;
+  updateProgress();
+}
+
+function updateProgress() {
+  if (!track) return;
+  const total = Math.max(0, track.end - track.start);
+  const elapsed = Math.min(total, Math.max(0, Date.now() - track.start));
+  $("mprog").style.width = (total ? (elapsed / total) * 100 : 0) + "%";
+  $("elapsed").textContent = fmt(elapsed);
+  $("duration").textContent = fmt(total);
+}
+
+async function loadDiscord() {
+  try {
+    const result = await getJSON("https://api.lanyard.rest/v1/users/" + CFG.discordId);
+    if (!result.success || !result.data) throw new Error("user not found");
+    const d = result.data, u = d.discord_user || {};
+    $("dname").textContent = txt(u.display_name, txt(u.global_name, txt(u.username, "rphvvs")));
+    $("dhandle").textContent = "@" + txt(u.username, "rphvvs");
+    setImg($("davatar"), $("afb"), u.avatar
+      ? "https://cdn.discordapp.com/avatars/" + CFG.discordId + "/" + u.avatar + "." + (u.avatar.startsWith("a_") ? "gif" : "png") + "?size=256"
+      : "");
+    setStatus(d.discord_status);
+    const game = (d.activities || []).find((a) => a.type === 0 && a.name !== "Spotify");
+    $("note").textContent = d.listening_to_spotify && d.spotify ? "listening to Spotify"
+      : game ? "playing " + txt(game.name, "a game")
+      : d.discord_status === "offline" ? "currently offline"
+      : "around, doing their thing";
+    renderTrack(d);
+    loaded = true;
+  } catch (err) {
+    console.warn("Discord presence:", err);
+    if (loaded) return; // keep last known data through a network blip
+    setStatus("offline");
+    $("note").textContent = "presence unavailable right now.";
+    renderTrack(null);
+  }
+}
+
+const ANILIST_QUERY = `query ($name: String) {
+  anime: MediaListCollection(userName: $name, type: ANIME, status_in: [CURRENT, REPEATING]) {
+    lists { entries { progress status media { title { romaji english } episodes coverImage { large } siteUrl } } }
+  }
+  manga: MediaListCollection(userName: $name, type: MANGA, status_in: [CURRENT, REPEATING]) {
+    lists { entries { progress status media { title { romaji english } chapters coverImage { large } siteUrl } } }
+  }
+}`;
+
+function mediaCard(entry, kind) {
+  const m = entry.media || {};
+  const a = document.createElement("a");
+  a.className = "item glass";
+  a.href = m.siteUrl || "https://anilist.co/user/" + CFG.anilist + "/";
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  if (m.coverImage?.large) {
+    const img = document.createElement("img");
+    img.className = "cover"; img.src = m.coverImage.large; img.alt = ""; img.loading = "lazy";
+    img.onerror = () => { img.removeAttribute("src"); };
+    a.append(img);
+  } else {
+    const ph = document.createElement("span"); ph.className = "cover"; a.append(ph);
+  }
+  const info = document.createElement("span"); info.className = "ainfo";
+  const t = document.createElement("b");
+  t.textContent = txt(m.title?.english, txt(m.title?.romaji, "untitled"));
+  const p = document.createElement("small");
+  const isManga = kind === "manga";
+  const total = isManga ? m.chapters : m.episodes;
+  const label = (isManga ? "CH " : "EP ") + (entry.progress || 0) + (total ? " / " + total : "");
+  const suffix = entry.status === "REPEATING" ? (isManga ? " · REREADING" : " · REWATCHING") : "";
+  p.textContent = label + suffix;
+  info.append(t, p);
+  a.append(info);
+  return a;
+}
+
+function gridMessage(id, text) {
+  const el = document.createElement("div");
+  el.className = "msg glass";
+  el.textContent = text;
+  $(id).replaceChildren(el);
+}
+
+function dedupeEntries(collection) {
+  const seen = new Set();
+  const out = [];
+  for (const list of (collection?.lists || [])) {
+    for (const entry of (list.entries || [])) {
+      const key = entry.media?.siteUrl || JSON.stringify(entry.media?.title || {});
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
+function renderList(gridId, countId, entries, kind, emptyText) {
+  $(countId).textContent = entries.length + " ACTIVE";
+  if (!entries.length) return gridMessage(gridId, emptyText);
+  $(gridId).replaceChildren(...entries.slice(0, 6).map((e) => mediaCard(e, kind)));
+}
+
+async function loadAniList() {
+  try {
+    const result = await getJSON("https://graphql.anilist.co", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query: ANILIST_QUERY, variables: { name: CFG.anilist } })
+    });
+    if (result.errors) throw new Error("AniList returned an error");
+    const animeEntries = dedupeEntries(result.data?.anime);
+    const mangaEntries = dedupeEntries(result.data?.manga);
+    renderList("agrid", "acount", animeEntries, "anime", "no currently watching entries found.");
+    renderList("mgrid", "mcount", mangaEntries, "manga", "no currently reading entries found.");
+  } catch (err) {
+    console.warn("AniList:", err);
+    $("acount").textContent = "UNAVAILABLE";
+    $("mcount").textContent = "UNAVAILABLE";
+    gridMessage("agrid", "couldn’t load AniList right now. try refreshing later.");
+    gridMessage("mgrid", "couldn’t load AniList right now. try refreshing later.");
+  }
+}
+
+const clockFmt = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit" });
+const tick = () => { $("clock").textContent = clockFmt.format(new Date()); };
+
+tick(); setInterval(tick, 15000);
+loadDiscord(); loadAniList();
+setInterval(() => { if (!document.hidden) loadDiscord(); }, 15000);
+setInterval(updateProgress, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); loadDiscord(); } });
+</script>
+</body>
+</html>
