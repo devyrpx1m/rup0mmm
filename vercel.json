@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://api.stats.fm/api/v1/users/yrpx1m/:path*" },
+    { "source": "/oembed", "destination": "https://open.spotify.com/oembed" }
+  ]
+}

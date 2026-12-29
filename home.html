@@ -271,11 +271,12 @@ function setStatus(status) {
   $("dpill").querySelector("span").textContent = STATUS[v];
 }
 
-let track = null, loaded = false, presenceBusy = false, endedAt = 0;
+let track = null, loaded = false, presenceBusy = false, endedAt = 0, statsSnap = null;
 
 function renderTrack(sp) {
   if (!sp) {
     track = null;
+    endedAt = 0;
     $("mstate").textContent = "SPOTIFY / IDLE";
     $("tname").textContent = "nothing playing right now";
     $("tartist").textContent = "when you play something, it’ll show here.";
@@ -284,6 +285,7 @@ function renderTrack(sp) {
     $("elapsed").textContent = "0:00";
     $("duration").textContent = "0:00";
     $("tlink").href = CFG.spotify;
+    $("tlink").innerHTML = "open spotify profile <span>↗</span>";
     $("eq").classList.remove("on");
     return;
   }
@@ -294,7 +296,13 @@ function renderTrack(sp) {
   $("tartist").textContent = txt(sp.artist, "unknown artist").replace(/;\s*/g, ", ");
   $("eq").classList.add("on");
   setImg($("cover-art"), $("aph"), sp.album_art_url);
-  $("tlink").href = sp.track_id ? "https://open.spotify.com/track/" + encodeURIComponent(sp.track_id) : CFG.spotify;
+  if (sp.track_id) {
+    $("tlink").href = "https://open.spotify.com/track/" + encodeURIComponent(sp.track_id);
+    $("tlink").innerHTML = "open on spotify <span>↗</span>";
+  } else {
+    $("tlink").href = CFG.spotify;
+    $("tlink").innerHTML = "open spotify profile <span>↗</span>";
+  }
   if (hasTimes) {
     updateProgress();
   } else {
@@ -320,7 +328,7 @@ function updateProgress() {
 async function loadDiscord() {
   if (presenceBusy) return;
   presenceBusy = true;
-  let d = null, found = null, game = null;
+  let d = null, found = null, game = null, fromStats = false;
   try {
     const result = await getJSON("https://api.lanyard.rest/v1/users/" + CFG.discordId + "?_=" + Date.now());
     if (!result.success || !result.data) throw new Error("user not found");
@@ -337,8 +345,10 @@ async function loadDiscord() {
     const other = acts.find((a) => a.type === 2);
     if (d.listening_to_spotify && d.spotify) {
       found = d.spotify;
+      statsSnap = null;
     } else if (other) {
       found = { song: other.details || other.name, artist: other.state || "", timestamps: other.timestamps };
+      statsSnap = null;
     }
     loaded = true;
   } catch (err) {
@@ -353,21 +363,36 @@ async function loadDiscord() {
       const { item: c } = await getJSON(
         "https://api.stats.fm/api/v1/users/" + CFG.statsfm + "/streams/current?_=" + Date.now()
       );
-      if (c?.isPlaying && c.track && c.progressMs < c.track.durationMs - 1000) {
-        const start = Date.now() - c.progressMs;
+      if (c?.isPlaying && c.track && c.track.durationMs > 0 && c.progressMs < c.track.durationMs - 1000) {
+        const key = String(c.track.id ?? c.track.name);
+        const now = Date.now();
+        const sameTrack = statsSnap && statsSnap.key === key;
+        const curPos = sameTrack ? Math.max(0, now - statsSnap.start) : -1;
+        const sameSnap = sameTrack && statsSnap.date === c.date && statsSnap.progressMs === c.progressMs;
+        const smallDrift = sameTrack && Math.abs(c.progressMs - curPos) < 8000;
+        if (sameSnap || smallDrift) {
+          statsSnap.date = c.date;
+          statsSnap.progressMs = c.progressMs;
+        } else {
+          const start = now - c.progressMs;
+          statsSnap = { key, date: c.date, progressMs: c.progressMs, start, end: start + c.track.durationMs };
+        }
+        fromStats = true;
         found = {
           song: c.track.name,
           artist: (c.track.artists || []).map((a) => a.name).join(", "),
           album_art_url: c.track.albums?.[0]?.image,
           track_id: c.track.externalIds?.spotify?.[0],
-          timestamps: { start, end: start + c.track.durationMs }
+          timestamps: { start: statsSnap.start, end: statsSnap.end }
         };
+      } else {
+        statsSnap = null;
       }
     } catch (err) {
       console.warn("stats.fm current:", err);
     }
   }
-  if (found?.timestamps?.end && found.timestamps.end <= Date.now()) found = null;
+  if (!fromStats && found?.timestamps?.end && found.timestamps.end <= Date.now()) found = null;
   if (d) {
     $("note").textContent = found ? "listening to Spotify"
       : game ? "playing " + txt(game.name, "a game")

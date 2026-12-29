@@ -18,7 +18,7 @@ h2,small,.m,a{color:#71717a}small{display:block;font-size:10px}a{margin-right:10
 .row div{min-width:0;flex:1}.row b{display:block;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .bar{height:2px;background:#1f1f23;margin-top:6px}.bar i{display:block;height:100%;background:#e4e4e7;width:0}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:20px}.grid b{display:block;font-size:18px}
-button{background:none;border:0;color:#52525b;padding:0 10px 8px 0;font:inherit;text-transform:lowercase}button.on{color:#e4e4e7}
+button{background:none;border:0;color:#52525b;padding:0 10px 8px 0;font:inherit;text-transform:lowercase;cursor:pointer}button.on{color:#e4e4e7}
 #clock{display:flex;align-items:flex-end;gap:2px;height:70px}#clock i{flex:1;background:#a1a1aa;min-height:1px}
 #wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:3px}#wall img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px}
 body{font-family:'DM Mono',monospace;counter-reset:s}
@@ -86,12 +86,14 @@ h2{background:none;padding:0;color:#d4d4d8;text-shadow:0 1px 4px #000}h2::after{
 #pname{font:700 22px Manrope,sans-serif;margin-top:10px}
 #pstat::before{content:"● ";color:#71717a}#pstat.online::before{color:#4ade80}#pstat.idle::before{color:#facc15}#pstat.dnd::before{color:#f87171}
 #wall{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-template-rows:repeat(3,96px);grid-auto-columns:96px;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:8px}
-#wall img{width:96px;height:96px;border-radius:8px;scroll-snap-align:start}
+#wall img{width:96px;height:96px;border-radius:8px;scroll-snap-align:start;object-fit:cover}
 #name{display:table;padding:8px 18px;font:700 18px Manrope,sans-serif;border-radius:12px}
 #toprow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 #sites{display:flex;gap:4px;padding:6px;margin:0;border-radius:12px}
 #sites a{margin:0;padding:5px 12px;border-radius:8px;color:#8a8a8f;font-size:11px;white-space:nowrap}
 #sites a.on{color:#09090b;background:#b4a7d6}
+#years{margin-bottom:10px;text-align:center}#years button{padding:3px 9px;border-radius:20px}#years button.on{color:#09090b;background:#b4a7d6}
+.tile{width:96px;height:96px;border-radius:8px;background:#1c1c20;font-size:9px;padding:8px;overflow:hidden;color:#8a8a8f}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
 </head>
@@ -101,7 +103,7 @@ h2{background:none;padding:0;color:#d4d4d8;text-shadow:0 1px 4px #000}h2::after{
 <div class="box" id="dc"><div id="dart"></div><div class="info"><div id="dstate">discord</div><b id="dtitle">loading…</b><div id="dsub"></div><div id="dtime"></div></div></div>
 
 <h2>Now playing<span class="live">live</span></h2>
-<div class="box" id="np"><div id="art">♫</div><div class="info"><div id="state">spotify / idle</div><b id="title">nothing playing right now</b><div id="artist">when you play something, it’ll show here.</div><div class="bar"><i id="prog"></i></div><div class="time"><span id="t0">0:00</span><span id="t1">0:00</span></div><a href="https://open.spotify.com/user/31ywn5yghiigrm3luszo6g63fsci">open spotify profile ↗</a></div></div>
+<div class="box" id="np"><div id="art">♫</div><div class="info"><div id="state">spotify / idle</div><b id="title">nothing playing right now</b><div id="artist">when you play something, it’ll show here.</div><div class="bar"><i id="prog"></i></div><div class="time"><span id="t0">0:00</span><span id="t1">0:00</span></div><a id="splink" href="https://open.spotify.com/user/31ywn5yghiigrm3luszo6g63fsci">open spotify profile ↗</a></div></div>
 
 <div class="box big"><div class="grid" id="stats"></div><div class="grid" id="streaks"></div><small id="note"></small></div>
 
@@ -114,115 +116,114 @@ h2{background:none;padding:0;color:#d4d4d8;text-shadow:0 1px 4px #000}h2::after{
 <h2>Listening clock</h2>
 <div class="box"><div id="clock"></div><small id="busy"></small></div>
 <h2>Heatmap</h2>
-<div class="box"><div id="heat"></div><small id="day">tap any day to inspect</small></div>
+<div class="box"><div id="years"></div><div id="heat"></div><small id="day">tap any day to inspect</small></div>
 <h2>Album wall</h2>
 <div class="box ctrl"><div id="spans"></div></div>
 <div class="box"><small id="count"></small><div id="wall"></div></div>
 
 <script>
-const ID='1174358581622083605', STATS='https://api.stats.fm/api/v1', API=STATS+'/users/yrpx1m';
+const ID='1174358581622083605', STATS='https://api.stats.fm/api/v1', API=STATS+'/users/yrpx1m', OEMBED='https://open.spotify.com/oembed';
+const SP_PROF='https://open.spotify.com/user/31ywn5yghiigrm3luszo6g63fsci';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const get=async u=>{const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!r.ok)throw r.status;return r.json()};
+const get=async(u,opts={})=>{const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(opts.ms||15000),...opts});if(!r.ok)throw r.status;return r.json()};
 const num=n=>n==null?'—':Math.round(n).toLocaleString();
-const row=(img,title,sub,side='')=>`<div class="row">${img?`<img src="${esc(img)}" alt="">`:'<span class="ph"></span>'}<div><b>${esc(title)}</b><small>${esc(sub)}</small></div><small>${esc(side)}</small></div>`;
 const item=(img,label,title,sub)=>`<div class="item">${img?`<img src="${esc(img)}" alt="">`:'<span class="ph"></span>'}<div class="info"><div class="lab">${esc(label)}</div><b>${esc(title)}</b><small>${esc(sub)}</small></div></div>`;
 const art=t=>t?.albums?.[0]?.image;
 const names=t=>(t?.artists||[]).map(a=>a.name).join(', ');
 const fail=(id,msg='Couldn’t load this from stats.fm.')=>$(id).textContent=msg;
 
-let song=null;
-let since=0;
+let song=null,since=0,curDart='';
 function showDiscord(d){
-  const a=d.activities.find(x=>x.type!==2&&x.type!==4),custom=d.activities.find(x=>x.type===4),u=d.discord_user;
-  const verb=a?({0:'gaming',1:'streaming',3:'watching',5:'competing'}[a.type]||'active'):d.discord_status;
+  const acts=d.activities||[];
+  const a=acts.find(x=>x.type!==2&&x.type!==4),custom=acts.find(x=>x.type===4),u=d.discord_user||{};
+  const verb=a?({0:'gaming',1:'streaming',3:'watching',5:'competing'}[a.type]||'active'):(d.discord_status||'offline');
   const li=a?.assets?.large_image;
-  let img=u.avatar?`https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=256`:'';
+  let img=u.avatar?`https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.${u.avatar.startsWith('a_')?'gif':'png'}?size=256`:'';
   if(li?.startsWith('mp:'))img='https://media.discordapp.net/'+li.slice(3);
   else if(li&&!li.includes(':')&&a.application_id)img=`https://cdn.discordapp.com/app-assets/${a.application_id}/${li}.png`;
   $('dstate').textContent='discord / '+verb;
-  $('dtitle').textContent=a?a.name:(u.global_name||u.username);
+  $('dtitle').textContent=a?a.name:(u.global_name||u.username||'yzu');
   $('dsub').textContent=a?[a.details,a.state].filter(Boolean).join(' · '):(custom?.state||'not doing anything right now');
-  $('dart').innerHTML=img?`<img src="${esc(img)}" alt="">`:'';
+  if(img!==curDart){curDart=img;$('dart').innerHTML=img?`<img src="${esc(img)}" alt="">`:''}
   since=a?.timestamps?.start||0;
 }
 setInterval(()=>{
-  const m=Math.floor((Date.now()-since)/60000);
+  const m=Math.max(0,Math.floor((Date.now()-since)/60000));
   $('dtime').textContent=since?(m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min')+' elapsed':'';
 },1000);
-let busy=false,endedAt=0;
+
+let busy=false,endedAt=0,statsSnap=null,curArt='',dcLoaded=false;
 async function presence(){
   if(busy)return;busy=true;
-  let found=null;
+  let found=null,fromStats=false,dcOk=false;
   try{
     const {data:d}=await get('https://api.lanyard.rest/v1/users/'+ID+'?_='+Date.now());
-    showDiscord(d);
-    const other=(d.activities||[]).find(a=>a.type===2);
-    if(d.listening_to_spotify&&d.spotify)found=d.spotify;
-    else if(other)found={song:other.details||other.name,artist:other.state||'',timestamps:other.timestamps};
-  }catch{$('dtitle').textContent='Discord unavailable'}
+    if(d){
+      dcOk=true;dcLoaded=true;
+      showDiscord(d);
+      const other=(d.activities||[]).find(a=>a.type===2);
+      if(d.listening_to_spotify&&d.spotify){found=d.spotify;statsSnap=null}
+      else if(other){found={song:other.details||other.name,artist:other.state||'',timestamps:other.timestamps};statsSnap=null}
+    }
+  }catch{if(!dcLoaded)$('dtitle').textContent='Discord unavailable'}
   if(!found)try{
     const {item:c}=await get(API+'/streams/current?_='+Date.now());
-    if(c?.isPlaying&&c.track&&c.progressMs<c.track.durationMs-1000){
-      const start=Date.now()-c.progressMs;
-      found={song:c.track.name,artist:names(c.track),album_art_url:art(c.track),timestamps:{start,end:start+c.track.durationMs}};
-    }
+    if(c?.isPlaying&&c.track&&c.track.durationMs>0&&c.progressMs<c.track.durationMs-1000){
+      const key=String(c.track.id??c.track.name),now=Date.now();
+      const sameTrack=statsSnap&&statsSnap.key===key;
+      const curPos=sameTrack?Math.max(0,now-statsSnap.start):-1;
+      const sameSnap=sameTrack&&statsSnap.date===c.date&&statsSnap.progressMs===c.progressMs;
+      const smallDrift=sameTrack&&Math.abs(c.progressMs-curPos)<8000;
+      if(sameSnap||smallDrift){statsSnap.date=c.date;statsSnap.progressMs=c.progressMs}
+      else{const start=now-c.progressMs;statsSnap={key,date:c.date,progressMs:c.progressMs,start,end:start+c.track.durationMs}}
+      fromStats=true;
+      found={
+        song:c.track.name,
+        artist:names(c.track),
+        album_art_url:art(c.track),
+        track_id:c.track.externalIds?.spotify?.[0],
+        timestamps:{start:statsSnap.start,end:statsSnap.end}
+      };
+    }else statsSnap=null;
   }catch{}
-  if(found?.timestamps?.end&&found.timestamps.end<=Date.now())found=null;
-  song=found;busy=false;
-  $('state').textContent='spotify / '+(found?'playing':'idle');
-  $('title').textContent=found?found.song:'nothing playing right now';
-  $('artist').textContent=found?(found.artist||'').replace(/;\s*/g,', '):'when you play something, it’ll show here.';
-  $('art').innerHTML=found?.album_art_url?`<img src="${esc(found.album_art_url)}" alt="">`:'♫';
+  if(!fromStats&&found?.timestamps?.end&&found.timestamps.end<=Date.now())found=null;
+  if(found||dcOk||!song){
+    if(!found)endedAt=0;
+    song=found;
+    $('state').textContent='spotify / '+(found?'playing':'idle');
+    $('title').textContent=found?found.song:'nothing playing right now';
+    $('artist').textContent=found?(found.artist||'').replace(/;\s*/g,', '):'when you play something, it’ll show here.';
+    if(found?.track_id){
+      $('splink').href='https://open.spotify.com/track/'+encodeURIComponent(found.track_id);
+      $('splink').textContent='open on spotify ↗';
+    }else{
+      $('splink').href=SP_PROF;
+      $('splink').textContent='open spotify profile ↗';
+    }
+    const nextArt=found?.album_art_url||'';
+    if(nextArt!==curArt){curArt=nextArt;$('art').innerHTML=nextArt?`<img src="${esc(nextArt)}" alt="">`:'♫'}
+  }
+  busy=false;
 }
 const mmss=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 setInterval(()=>{
   const t=song?.timestamps?.end?song.timestamps:null;
-  const len=t?t.end-t.start:0,at=t?Math.min(len,Math.max(0,Date.now()-t.start)):0;
+  const len=t?Math.max(0,t.end-t.start):0,at=t?Math.min(len,Math.max(0,Date.now()-t.start)):0;
   $('prog').style.width=len?at/len*100+'%':0;
-  if(t&&at>=len&&endedAt!==t.end){endedAt=t.end;presence()}
+  if(t&&len&&at>=len&&endedAt!==t.end){endedAt=t.end;presence()}
   $('t0').textContent=mmss(at);$('t1').textContent=mmss(len);
 },1000);
 
-async function totals(){
-  try{
-    const {items:s}=await get(API+'/streams/stats?range=lifetime');
-    const c=s.cardinality||{};
-    $('stats').innerHTML=[['Total music time',s.durationMs==null?null:hm(s.durationMs)],['Streams',s.count],['Artists',c.artists],['Tracks',c.tracks],['Albums',c.albums]]
-      .map(([k,v])=>`<div><b>${typeof v==='string'?v:num(v)}</b><small>${k}</small></div>`).join('');
-  }catch{fail('stats')}
-}
-
-let type='tracks',range='weeks';
-async function showTop(){
-  const want=type+range;
-  for(const [id,list,cur] of [['tabs',[['tracks','Tracks'],['artists','Artists'],['albums','Albums']],type],['ranges',[['weeks','4 weeks'],['months','6 months'],['lifetime','All time']],range]])
-    $(id).innerHTML=list.map(([v,l])=>`<button data-v="${v}" class="${v===cur?'on':''}">${l}</button>`).join('');
-  try{
-    const {items}=await get(`${API}/top/${type}?range=${range}`);
-    if(want!==type+range)return;
-    $('top').innerHTML=items.slice(0,5).map((x,i)=>{
-      const o=x.track||x.artist||x.album;
-      return item(x.track?art(o):o.image,`top ${type.slice(0,-1)} / ${i+1}`+(x.streams?` / ${x.streams} plays`:''),o.name,names(o));
-    }).join('')||'No plays yet.';
-  }catch{fail('top')}
-}
-$('tabs').onclick=e=>{if(e.target.dataset.v){type=e.target.dataset.v;showTop()}};
-
+let recentLoaded=false;
 async function recent(){
   try{
     const {items}=await get(API+'/streams/recent');
-    $('recent').innerHTML=items.slice(0,5).map(x=>item(art(x.track),new Date(x.endTime).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}),x.track.name,names(x.track))).join('')||'No plays yet.';
-  }catch{fail('recent')}
+    $('recent').innerHTML=(items||[]).filter(x=>x?.track).slice(0,5).map(x=>item(art(x.track),new Date(x.endTime).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}),x.track.name,names(x.track))).join('')||'No plays yet.';
+    recentLoaded=true;
+  }catch{if(!recentLoaded)fail('recent')}
 }
-$('ranges').onclick=e=>{if(e.target.dataset.v){range=e.target.dataset.v;showTop()}};
-async function clock(){
-  try{
-    const {items}=await get(API+'/streams/stats/dates?range=lifetime&timeZone=Asia/Kolkata');
-    if(!exactClock)drawClock(Array.from({length:24},(_,h)=>items.hours[h]?.count||0));
-  }catch{if(!exactClock)fail('clock')}
-}
-let exactClock=false;
+
 function drawClock(v){
   const max=Math.max(...v,1),best=v.indexOf(Math.max(...v));
   const pt=(r,a)=>(130+r*Math.sin(a))+' '+(130-r*Math.cos(a));
@@ -242,138 +243,214 @@ const addDays=(k,n)=>new Date(Date.parse(k)+n*864e5).toISOString().slice(0,10);
 const pretty=k=>new Date(k).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 let days={};
 function summarise(list,now){
-  const d={},first={},recent=new Set();
+  const d={},first={},recentIds=new Set();
   for(const x of list){
     const t=Date.parse(x.endTime),k=dayKey(t),id=x.trackId??x.track?.id;
     d[k]??={n:0,ms:0};d[k].n++;d[k].ms+=x.playedMs??x.durationMs??0;
     first[id]=Math.min(first[id]??t,t);
-    if(t>now-30*864e5)recent.add(id);
+    if(t>now-30*864e5)recentIds.add(id);
   }
   const keys=Object.keys(d).sort();
+  if(!keys.length)return{d,active:0,current:0,long:0,end:'',peak:'',fresh:0,pct:0};
   let run=0,long=0,end='';
   keys.forEach((k,i)=>{run=i&&addDays(keys[i-1],1)===k?run+1:1;if(run>long){long=run;end=k}});
   const today=dayKey(now),last=keys.at(-1);
-  const fresh=[...recent].filter(i=>first[i]>now-30*864e5).length;
+  const fresh=[...recentIds].filter(i=>first[i]>now-30*864e5).length;
   return {d,active:keys.length,current:last===today||last===addDays(today,-1)?run:0,long,end,
-    peak:keys.reduce((a,k)=>d[k].n>(d[a]?.n||0)?k:a,keys[0]),fresh,pct:recent.size?Math.round(fresh/recent.size*100):0};
-}
-let streamsPromise=null;
-const albumCache=new Map();
-function loadStreams(){
-  if(!streamsPromise)streamsPromise=(async()=>{
-    const seen=new Map();
-    let before=Date.now()+864e5,offset=0,useBefore=true;
-    for(let page=0;page<200;page++){
-      let items;
-      const url=`${API}/streams?limit=1000&`+(useBefore?'before='+Math.floor(before):'offset='+offset);
-      for(let t=0;t<3&&!items;t++)try{({items}=await get(url))}catch{await new Promise(r=>setTimeout(r,2000*(t+1)))}
-      if(!items){if(!seen.size)throw 0;break}
-      if(!items.length)break;
-      const had=seen.size;
-      for(const x of items){
-        seen.set(x.id??(x.endTime+'|'+(x.trackId??x.track?.id)),x);
-        before=Math.min(before,Date.parse(x.endTime));
-      }
-      $('note').textContent='reading history… '+seen.size.toLocaleString()+' plays';
-      if(items.length<1000)break;
-      if(seen.size===had){
-        if(!useBefore)break;
-        useBefore=false;offset=seen.size;continue;
-      }
-      if(!useBefore)offset+=items.length;
-    }
-    if(!seen.size)throw 0;
-    return [...seen.values()];
-  })().catch(e=>{streamsPromise=null;throw e});
-  return streamsPromise;
-}
-async function history(){
-  $('streaks').innerHTML='<small>loading your history…</small>';
-  try{
-    const list=await loadStreams();
-    let total=0;
-    try{total=(await get(API+'/streams/stats?range=lifetime')).items.count}catch{}
-    const full=total>0&&list.length>=total*.98;
-    $('note').textContent=full?'based on your full history · IST':`streaks and heatmap use ${list.length.toLocaleString()}`+(total?` of ${total.toLocaleString()}`:'')+' plays, so they may be incomplete';
-    {
-      const hours=Array(24).fill(0);
-      for(const x of list)hours[new Date(Date.parse(x.endTime)+198e5).getUTCHours()]++;
-      exactClock=true;drawClock(hours);
-    }
-    const r=summarise(list,Date.now());days=r.d;
-    $('streaks').innerHTML=[['Current streak',r.current+'d',r.active+' active days'],['Longest streak',r.long+'d',pretty(addDays(r.end,1-r.long))+' – '+pretty(r.end)],['Peak day',days[r.peak].n+' plays',pretty(r.peak)+' · '+hm(days[r.peak].ms)],['Discovery (30d)',r.pct+'%',r.fresh+' new tracks']]
-      .map(([k,v,sub])=>`<div><small>${k}</small><b>${v}</b><small>${sub}</small></div>`).join('');
-    const today=dayKey(Date.now()),max=Math.max(...Object.values(days).map(x=>x.n)),year=today.slice(0,4);
-    let html='';
-    for(let m=0;m<12;m++){
-      const start=new Date(Date.UTC(+year,m,1)),count=new Date(Date.UTC(+year,m+1,0)).getUTCDate();
-      html+=`<div class="mon"><span>${start.toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'})}</span>`+'<b></b>'.repeat((start.getUTCDay()+6)%7);
-      for(let d=1;d<=count;d++){
-        const k=addDays(`${year}-01-01`,(Date.UTC(+year,m,d)-Date.UTC(+year,0,1))/864e5),n=days[k]?.n;
-        html+=`<i data-k="${k}"${n?` style="background:rgba(180,167,214,${.25+.75*n/max})"`:k>today?' style="opacity:.35"':''}></i>`;
-      }
-      html+='</div>';
-    }
-    $('heat').innerHTML=html;
-    $('day').textContent=year+' · first play '+pretty(Object.keys(days).sort()[0]);
-  }catch{$('streaks').innerHTML='<small>Couldn’t load your listening history from stats.fm.</small>';$('heat').textContent=''}
+    peak:keys.reduce((a,k)=>d[k].n>(d[a]?.n||0)?k:a,keys[0]),fresh,pct:recentIds.size?Math.round(fresh/recentIds.size*100):0};
 }
 $('heat').onclick=e=>{const k=e.target.dataset.k;if(k)for(const c of $('heat').querySelectorAll('i'))c.classList.toggle('on',c===e.target);if(k)$('day').textContent=pretty(k)+': '+(days[k]?days[k].n+' plays · '+hm(days[k].ms):'no plays')};
-let span=0,ask=0;
-async function wall(){
-  const mine=++ask;
-  $('spans').innerHTML=[[1,'1 month'],[5,'5 months'],[12,'1 year'],[24,'2 years'],[0,'All time']]
-    .map(([v,l])=>`<button data-m="${v}" class="${v===span?'on':''}">${l}</button>`).join('');
-  $('count').textContent='loading albums…';$('wall').innerHTML='';
-  const after=span?Date.now()-Math.round(span*30.44*864e5):0;
-  const seen=new Map();
-  try{
-    const list=await loadStreams();
-    if(mine!==ask)return;
-    const stats=new Map();
-    for(const x of list){
-      const aid=x.albumId;
-      if(aid==null)continue;
-      const t=Date.parse(x.endTime);
-      if(after&&t<after)continue;
-      const s=stats.get(aid)||{n:0,last:0};
-      s.n++;if(t>s.last)s.last=t;
-      stats.set(aid,s);
-    }
-    const ids=[...stats.entries()].sort((a,b)=>b[1].n-a[1].n||b[1].last-a[1].last).map(([id])=>id);
-    const missing=ids.filter(id=>!albumCache.has(id));
-    for(let i=0;i<missing.length;i+=100){
-      const chunk=missing.slice(i,i+100);
-      const {items}=await get(`${STATS}/albums/list?ids=${chunk.join(',')}`);
-      if(mine!==ask)return;
-      for(const a of items)if(a?.id!=null)albumCache.set(a.id,a);
-    }
-    for(const id of ids){const a=albumCache.get(id);if(a)seen.set(a.id,a)}
-  }catch{
-    if(mine!==ask)return;
-    const q=span?'after='+after:'range=lifetime';
-    try{
-      for(let offset=0;offset<5000;){
-        const {items}=await get(`${API}/top/albums?${q}&limit=500&offset=${offset}`);
-        if(mine!==ask)return;
-        const before=seen.size;
-        for(const x of items)seen.set(x.album.id,x.album);
-        if(seen.size===before)break;
-        offset+=items.length;
-      }
-    }catch{
-      if(mine!==ask)return;
-      if(!seen.size){$('count').textContent='Couldn’t load this time range from stats.fm.';return}
-    }
+
+let H=[],year='',type='tracks',range='weeks',span=0;
+const art_=new Map(),artistArt=new Map(),oembedCache=new Map(),key=(a,b)=>(a+'|'+b).toLowerCase();
+const img=p=>art_.get(key(p.al,p.ar));
+function tile(p){
+  const k=key(p.al,p.ar),u=art_.get(k);
+  return u?`<img loading="lazy" src="${esc(u)}" alt="${esc(p.al)}" title="${esc(p.al)}">`:`<div class="tile" data-id="${esc(p.id)}" data-k="${esc(k)}" title="${esc(p.al)}">${esc(p.al)}</div>`;
+}
+// Fetch covers via Spotify oEmbed with concurrency cap + cache when tiles scroll into view
+const oq=[];let oActive=0;
+function runOembed(){
+  while(oActive<6&&oq.length){
+    const job=oq.shift();oActive++;
+    job().finally(()=>{oActive--;runOembed()});
   }
-  $('count').textContent=seen.size+' albums';
-  $('wall').innerHTML=[...seen.values()].map(a=>a.image?`<img loading="lazy" src="${esc(a.image)}" alt="${esc(a.name)}" title="${esc(a.name)}">`:`<small>${esc(a.name)}</small>`).join('');
+}
+function fetchCover(el){
+  const id=el.dataset.id;if(!id)return;
+  const cached=oembedCache.get(id);
+  if(cached){applyCover(el,cached);return}
+  oq.push(async()=>{
+    try{
+      const d=await get(`${OEMBED}?url=https://open.spotify.com/track/${encodeURIComponent(id)}`,{cache:'force-cache',ms:10000});
+      if(d.thumbnail_url){
+        oembedCache.set(id,d.thumbnail_url);
+        if(el.dataset.k)art_.set(el.dataset.k,d.thumbnail_url);
+        if(el.dataset.ar)artistArt.set(el.dataset.ar,d.thumbnail_url);
+        applyCover(el,d.thumbnail_url);
+      }
+    }catch{}
+  });
+  runOembed();
+}
+function applyCover(el,url){
+  if(!el.isConnected)return;
+  const i=new Image();i.src=url;i.alt=i.title=el.title;
+  i.className=el.className==='tile'?'':el.className;
+  el.replaceWith(i);
+}
+const seeArt=new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting)return;
+  seeArt.unobserve(e.target);
+  fetchCover(e.target);
+}));
+const watch=box=>box.querySelectorAll('[data-id]').forEach(el=>el.dataset.id&&seeArt.observe(el));
+
+function rank(list,by){
+  const m=new Map();
+  for(const p of list){const k=by(p);if(!k)continue;const r=m.get(k)||{p,n:0};r.n++;m.set(k,r)}
+  return [...m.values()].sort((a,b)=>b.n-a.n);
+}
+const sinceDays=d=>d?H.filter(p=>p.t>Date.now()-d*864e5):H;
+function totals(){
+  if(!H.length)return;
+  const c=f=>new Set(H.map(f).filter(Boolean)).size;
+  $('stats').innerHTML=[
+    ['Total music time',hm(H.reduce((a,p)=>a+p.ms,0))],
+    ['Streams',H.length],
+    ['Artists',c(p=>p.ar.toLowerCase())],
+    ['Tracks',c(p=>p.n&&key(p.n,p.ar))],
+    ['Albums',c(p=>p.al&&key(p.al,p.ar))]
+  ].map(([k,v])=>`<div><b>${typeof v==='string'?v:num(v)}</b><small>${k}</small></div>`).join('');
+}
+function showTop(){
+  for(const [id,l,cur] of [['tabs',[['tracks','Tracks'],['artists','Artists'],['albums','Albums']],type],['ranges',[['weeks','4 weeks'],['months','6 months'],['lifetime','All time']],range]])
+    $(id).innerHTML=l.map(([v,t])=>`<button data-v="${v}" class="${v===cur?'on':''}">${t}</button>`).join('');
+  if(!H.length){$('top').innerHTML='<small>loading history…</small>';return}
+  const by={tracks:p=>key(p.n,p.ar),artists:p=>p.ar.toLowerCase(),albums:p=>p.al&&key(p.al,p.ar)}[type];
+  $('top').innerHTML=rank(sinceDays({weeks:28,months:183}[range]),by).slice(0,5).map(({p,n},i)=>{
+    const title=type==='tracks'?p.n:type==='artists'?p.ar:p.al;
+    const ak=p.ar.toLowerCase(),mk=key(p.al,p.ar);
+    const u=type==='artists'?artistArt.get(ak):art_.get(mk);
+    let h=item(u,`top ${type.slice(0,-1)} / ${i+1} / ${n} plays`,title,type==='artists'?'':p.ar);
+    if(!u&&p.id){
+      const attr=type==='artists'?`data-ar="${esc(ak)}"`:`data-k="${esc(mk)}"`;
+      h=h.replace('<span class="ph"></span>',`<span class="ph" data-id="${esc(p.id)}" ${attr}></span>`);
+    }
+    return h;
+  }).join('')||'No plays yet.';
+  watch($('top'));
+}
+$('tabs').onclick=e=>{if(e.target.dataset.v){type=e.target.dataset.v;showTop()}};
+$('ranges').onclick=e=>{if(e.target.dataset.v){range=e.target.dataset.v;showTop()}};
+function wall(){
+  $('spans').innerHTML=[[1,'1 month'],[5,'5 months'],[12,'1 year'],[24,'2 years'],[0,'All time']].map(([v,l])=>`<button data-m="${v}" class="${v===span?'on':''}">${l}</button>`).join('');
+  if(!H.length){$('count').textContent='loading albums…';$('wall').innerHTML='';return}
+  const a=rank(sinceDays(span*30.44),p=>p.al&&key(p.al,p.ar));
+  $('count').textContent=a.length.toLocaleString()+' albums';
+  $('wall').innerHTML=a.map(x=>tile(x.p)).join('');$('wall').scrollLeft=0;watch($('wall'));
 }
 $('spans').onclick=e=>{if(e.target.dataset.m!==undefined){span=+e.target.dataset.m;wall()}};
-clock();wall();history();
-presence();totals();showTop();recent();
-setInterval(presence,5000);setInterval(()=>{totals();showTop()},300000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){presence();recent();totals()}});setInterval(recent,60000);
+
+function renderHeat(){
+  const today=dayKey(Date.now()),max=Math.max(1,...Object.values(days).map(x=>x.n));
+  const yrs=[...new Set(Object.keys(days).map(k=>k.slice(0,4)))].sort();
+  if(!yrs.includes(year)&&yrs.length)year=yrs.at(-1);
+  $('years').innerHTML=yrs.map(y=>`<button data-y="${y}" class="${y===year?'on':''}">${y}</button>`).join('');
+  let h='';
+  for(let m=0;m<12;m++){
+    const s=new Date(Date.UTC(+year,m,1)),len=new Date(Date.UTC(+year,m+1,0)).getUTCDate();
+    h+=`<div class="mon"><span>${s.toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'})}</span>`+'<b></b>'.repeat((s.getUTCDay()+6)%7);
+    for(let d=1;d<=len;d++){const k=addDays(s.toISOString().slice(0,10),d),n=days[k]?.n;h+=`<i data-k="${k}"${n?` style="background:rgba(180,167,214,${.25+.75*n/max})"`:k>today?' style="opacity:.35"':''}></i>`}
+    h+='</div>';
+  }
+  $('heat').innerHTML=h;$('day').textContent='tap any day to inspect';
+}
+$('years').onclick=e=>{if(e.target.dataset.y){year=e.target.dataset.y;renderHeat()}};
+
+function render(){
+  const r=summarise(H.map(p=>({endTime:new Date(p.t).toISOString(),trackId:key(p.n,p.ar),playedMs:p.ms})),Date.now());days=r.d;
+  $('streaks').innerHTML=r.active?[
+    ['Current streak',r.current+'d',r.active+' active days'],
+    ['Longest streak',r.long+'d',pretty(addDays(r.end,1-r.long))+' – '+pretty(r.end)],
+    ['Peak day',days[r.peak].n+' plays',pretty(r.peak)+' · '+hm(days[r.peak].ms)],
+    ['Discovery (30d)',r.pct+'%',r.fresh+' new tracks']
+  ].map(([k,v,s])=>`<div><small>${k}</small><b>${v}</b><small>${s}</small></div>`).join(''):'';
+  const hrs=Array(24).fill(0);for(const p of H)hrs[new Date(p.t+198e5).getUTCHours()]++;
+  drawClock(hrs);year||=dayKey(Date.now()).slice(0,4);renderHeat();totals();showTop();wall();
+  $('note').textContent='your Spotify export plus newer plays from stats.fm · IST';
+}
+
+let base=[],end=0;
+const trackCache=new Map();
+async function load(){
+  if(!base.length)$('note').textContent='loading your history…';
+  try{
+    if(!base.length){
+      const d=await get('history.json',{cache:'default',ms:30000});
+      end=d.end*1000;
+      base=d.p.map(([t,ms,i])=>{const [n,ar,al,id]=d.t[i];return {t:t*1000,ms,n,ar,al,id}});
+    }
+  }catch{if(!base.length){$('note').textContent='history.json is missing. Upload it next to index.html.';return}}
+  const learn=t=>{
+    if(!t)return;
+    trackCache.set(t.id,t);
+    const a=t.artists?.[0]?.name,al=t.albums?.[0];
+    if(a&&al?.image)art_.set(key(al.name,a),al.image);
+    for(const ar of (t.artists||[]))if(ar?.name&&ar.image)artistArt.set(ar.name.toLowerCase(),ar.image);
+  };
+  const quiet=async u=>{try{return (await get(API+u)).items||[]}catch{return []}};
+  const [rec,albums,artists]=await Promise.all([
+    quiet('/streams/recent'),
+    quiet('/top/albums?range=lifetime&limit=500'),
+    quiet('/top/artists?range=lifetime&limit=500')
+  ]);
+  rec.forEach(x=>learn(x.track));
+  albums.forEach(({album:a})=>{const n=a.artists?.[0]?.name;if(n&&a.image)art_.set(key(a.name,n),a.image)});
+  artists.forEach(({artist:a})=>{if(a?.name&&a.image)artistArt.set(a.name.toLowerCase(),a.image)});
+
+  // Fetch all stats.fm streams newer than history.json (paginated if >1000)
+  const newer=[];
+  let before=Date.now()+864e5;
+  for(let page=0;page<20;page++){
+    const chunk=await quiet(`/streams?limit=1000&after=${end}&before=${Math.floor(before)}`);
+    if(!chunk.length)break;
+    newer.push(...chunk);
+    if(chunk.length<1000)break;
+    const minT=Math.min(...chunk.map(x=>Date.parse(x.endTime)));
+    if(!(minT<before))break;
+    before=minT;
+  }
+
+  // Hydrate any trackId not present in /streams/recent so artist, album & cover art are complete
+  const missingIds=[...new Set(newer.map(x=>x.trackId).filter(id=>id!=null&&!trackCache.has(id)))];
+  for(let i=0;i<missingIds.length;i+=100){
+    try{
+      const {items}=await get(`${STATS}/tracks/list?ids=${missingIds.slice(i,i+100).join(',')}`);
+      for(const t of (items||[]))learn(t);
+    }catch{}
+  }
+
+  // Deduplicate by floored minute + lowercase track name (streams truncates seconds, recent keeps them)
+  const fresh=new Map();
+  for(const x of [...newer,...rec]){
+    const t=Date.parse(x.endTime),tr=x.track||trackCache.get(x.trackId),n=tr?.name||x.trackName,ms=x.playedMs??x.durationMs??tr?.durationMs??0;
+    if(t>end+6e4&&n&&ms>=30000){
+      const k=Math.floor(t/6e4)+'|'+n.toLowerCase();
+      if(!fresh.has(k)||tr){
+        fresh.set(k,{t,ms,n,ar:tr?.artists?.[0]?.name||'',al:tr?.albums?.[0]?.name||'',id:tr?.externalIds?.spotify?.[0]||''});
+      }
+    }
+  }
+  H=[...base,...fresh.values()].sort((a,b)=>a.t-b.t);
+  render();
+}
+
+presence();recent();load();
+setInterval(presence,5000);
+setInterval(recent,60000);
+setInterval(load,300000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){presence();recent()}});
 </script>
 </body>
 </html>
