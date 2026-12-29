@@ -466,11 +466,24 @@ function updateDiscordProfile(d) {
   return { found, game };
 }
 
+let phoneAct = null;
+
 function discordNote(d, found, game) {
   if (found) return "listening to Spotify";
   if (game) return "playing " + txt(game.name, "a game");
+  if (phoneAct?.active) {
+    const verb = phoneAct.state ? phoneAct.state + " " : "on ";
+    return verb + phoneAct.app + (phoneAct.title ? " · " + phoneAct.title : "");
+  }
   if (d?.discord_status === "offline") return "currently offline";
   return "around, doing their thing";
+}
+
+async function loadPhone() {
+  try {
+    const p = await getJSON("/api/phone?_=" + Date.now());
+    phoneAct = p?.active ? p : null;
+  } catch {}
 }
 
 async function statsCurrent() {
@@ -691,11 +704,12 @@ const clockFmt = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit
 const tick = () => { $("clock").textContent = clockFmt.format(new Date()); };
 
 tick(); setInterval(tick, 15000);
-loadDiscord(true); connectLanyard(); loadRecent(); loadAniList();
+loadDiscord(true); connectLanyard(); loadPhone(); loadRecent(); loadAniList();
 setInterval(() => { if (!document.hidden) loadDiscord(); }, 10000);
+setInterval(() => { if (!document.hidden) loadPhone(); }, 15000);
 setInterval(() => { if (!document.hidden) loadRecent(); }, 60000);
 setInterval(updateProgress, 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); connectLanyard(); loadDiscord(true); loadRecent(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); connectLanyard(); loadPhone(); loadDiscord(true); loadRecent(); } });
 </script>
 </body>
 </html>
