@@ -403,6 +403,155 @@ async function loadRecent() {
   }
 }
 
+let ws = null, wsOpen = false, wsHb = null, wsRetry = 1000, wsReconnectTimer = null, idleTimer = null, lastLanyardSpotify = false;
+
+function stabilizeTrack(next) {
+  if (!next?.timestamps?.end || !curTrack?.timestamps?.end || !track) return next;
+  const sameId = (next.track_id && next.track_id === curTrack.track_id) ||
+    (!next.track_id && next.song === curTrack.song && next.artist === curTrack.artist);
+  if (sameId && Math.abs(next.timestamps.start - track.start) < 1500) {
+    return { ...next, timestamps: { start: track.start, end: track.end } };
+  }
+  return next;
+}
+
+function applyTrack(found, dcOk, noteText) {
+  if (found) {
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    if (noteText) $("note").textContent = noteText;
+    renderTrack(stabilizeTrack(found));
+    return;
+  }
+  if (!dcOk && curTrack) return;
+  if (!curTrack) {
+    endedAt = 0;
+    if (noteText) $("note").textContent = noteText;
+    renderTrack(null);
+    return;
+  }
+  if (!idleTimer) {
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      endedAt = 0;
+      if (noteText) $("note").textContent = noteText;
+      renderTrack(null);
+    }, 2500);
+  }
+}
+
+function updateDiscordProfile(d) {
+  const u = d.discord_user || {};
+  $("dname").textContent = txt(u.display_name, txt(u.global_name, txt(u.username, "rphvvs")));
+  $("dhandle").textContent = "@" + txt(u.username, "rphvvs");
+  setImg($("davatar"), $("afb"), u.avatar
+    ? "https://cdn.discordapp.com/avatars/" + CFG.discordId + "/" + u.avatar + "." + (u.avatar.startsWith("a_") ? "gif" : "png") + "?size=256"
+    : "");
+  setStatus(d.discord_status);
+  const acts = d.activities || [];
+  const game = acts.find((a) => a.type === 0 && a.name !== "Spotify");
+  const other = acts.find((a) => a.type === 2);
+  let found = null;
+  if (d.listening_to_spotify && d.spotify) {
+    found = d.spotify;
+    statsSnap = null;
+    lastLanyardSpotify = true;
+  } else {
+    lastLanyardSpotify = false;
+    if (other) {
+      found = { song: other.details || other.name, artist: other.state || "", timestamps: other.timestamps };
+      statsSnap = null;
+    }
+  }
+  loaded = true;
+  return { found, game };
+}
+
+function discordNote(d, found, game) {
+  if (found) return "listening to Spotify";
+  if (game) return "playing " + txt(game.name, "a game");
+  if (d?.discord_status === "offline") return "currently offline";
+  return "around, doing their thing";
+}
+
+async function statsCurrent() {
+  try {
+    const { item: c } = await getJSON(
+      "https://api.stats.fm/api/v1/users/" + CFG.statsfm + "/streams/current?_=" + Date.now()
+    );
+    if (c?.isPlaying && c.track && c.track.durationMs > 0 && c.progressMs < c.track.durationMs - 1000) {
+      const key = String(c.track.id ?? c.track.name);
+      const now = Date.now();
+      const sameTrack = statsSnap && statsSnap.key === key;
+      const curPos = sameTrack ? Math.max(0, now - statsSnap.start) : -1;
+      const sameSnap = sameTrack && statsSnap.date === c.date && statsSnap.progressMs === c.progressMs;
+      const smallDrift = sameTrack && Math.abs(c.progressMs - curPos) < 8000;
+      if (sameSnap || smallDrift) {
+        statsSnap.date = c.date;
+        statsSnap.progressMs = c.progressMs;
+      } else {
+        const start = now - c.progressMs;
+        statsSnap = { key, date: c.date, progressMs: c.progressMs, start, end: start + c.track.durationMs };
+      }
+      return {
+        song: c.track.name,
+        artist: (c.track.artists || []).map((a) => a.name).join(", "),
+        album_art_url: c.track.albums?.[0]?.image,
+        track_id: c.track.externalIds?.spotify?.[0],
+        timestamps: { start: statsSnap.start, end: statsSnap.end }
+      };
+    }
+    statsSnap = null;
+  } catch (err) {
+    console.warn("stats.fm current:", err);
+  }
+  return null;
+}
+
+async function handleLanyard(d) {
+  if (!d) return;
+  const { found: dcFound, game } = updateDiscordProfile(d);
+  let found = dcFound, fromStats = false;
+  if (!found) {
+    const sc = await statsCurrent();
+    if (sc) { found = sc; fromStats = true; }
+  }
+  if (!fromStats && found?.timestamps?.end && found.timestamps.end <= Date.now()) found = null;
+  applyTrack(found, true, discordNote(d, found, game));
+}
+
+function connectLanyard() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+  try {
+    ws = new WebSocket("wss://api.lanyard.rest/socket");
+  } catch { return; }
+  ws.onmessage = (ev) => {
+    let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+    if (msg.op === 1) {
+      wsOpen = true; wsRetry = 1000;
+      if (wsHb) clearInterval(wsHb);
+      wsHb = setInterval(() => {
+        if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ op: 3 }));
+      }, msg.d?.heartbeat_interval || 30000);
+      ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: CFG.discordId } }));
+    } else if (msg.op === 0 && (msg.t === "INIT_STATE" || msg.t === "PRESENCE_UPDATE")) {
+      handleLanyard(msg.d);
+    }
+  };
+  ws.onclose = () => {
+    wsOpen = false; ws = null;
+    if (wsHb) { clearInterval(wsHb); wsHb = null; }
+    if (!wsReconnectTimer) {
+      const wait = wsRetry; wsRetry = Math.min(15000, wsRetry * 2);
+      wsReconnectTimer = setTimeout(() => {
+        wsReconnectTimer = null;
+        if (!document.hidden) connectLanyard();
+      }, wait);
+    }
+  };
+  ws.onerror = () => { try { ws?.close(); } catch {} };
+}
+
 function updateProgress() {
   if (!track) return;
   const total = Math.max(0, track.end - track.start);
@@ -412,89 +561,42 @@ function updateProgress() {
   $("duration").textContent = fmt(total);
   if (total && elapsed >= total && endedAt !== track.end) {
     endedAt = track.end;
-    loadDiscord();
+    loadDiscord(true);
   }
 }
 
-async function loadDiscord() {
+async function loadDiscord(forceHttp = false) {
   if (presenceBusy) return;
   presenceBusy = true;
   let d = null, found = null, game = null, fromStats = false;
-  try {
-    const result = await getJSON("https://api.lanyard.rest/v1/users/" + CFG.discordId + "?_=" + Date.now());
-    if (!result.success || !result.data) throw new Error("user not found");
-    d = result.data;
-    const u = d.discord_user || {};
-    $("dname").textContent = txt(u.display_name, txt(u.global_name, txt(u.username, "rphvvs")));
-    $("dhandle").textContent = "@" + txt(u.username, "rphvvs");
-    setImg($("davatar"), $("afb"), u.avatar
-      ? "https://cdn.discordapp.com/avatars/" + CFG.discordId + "/" + u.avatar + "." + (u.avatar.startsWith("a_") ? "gif" : "png") + "?size=256"
-      : "");
-    setStatus(d.discord_status);
-    const acts = d.activities || [];
-    game = acts.find((a) => a.type === 0 && a.name !== "Spotify");
-    const other = acts.find((a) => a.type === 2);
-    if (d.listening_to_spotify && d.spotify) {
-      found = d.spotify;
-      statsSnap = null;
-    } else if (other) {
-      found = { song: other.details || other.name, artist: other.state || "", timestamps: other.timestamps };
-      statsSnap = null;
+  if (forceHttp || !wsOpen) {
+    try {
+      const result = await getJSON("https://api.lanyard.rest/v1/users/" + CFG.discordId + "?_=" + Date.now());
+      if (!result.success || !result.data) throw new Error("user not found");
+      d = result.data;
+      ({ found, game } = updateDiscordProfile(d));
+    } catch (err) {
+      console.warn("Discord presence:", err);
+      if (!loaded) {
+        setStatus("offline");
+        $("note").textContent = "presence unavailable right now.";
+      }
     }
-    loaded = true;
-  } catch (err) {
-    console.warn("Discord presence:", err);
-    if (!loaded) {
-      setStatus("offline");
-      $("note").textContent = "presence unavailable right now.";
-    }
+  } else if (lastLanyardSpotify) {
+    presenceBusy = false;
+    return;
   }
   if (!found) {
-    try {
-      const { item: c } = await getJSON(
-        "https://api.stats.fm/api/v1/users/" + CFG.statsfm + "/streams/current?_=" + Date.now()
-      );
-      if (c?.isPlaying && c.track && c.track.durationMs > 0 && c.progressMs < c.track.durationMs - 1000) {
-        const key = String(c.track.id ?? c.track.name);
-        const now = Date.now();
-        const sameTrack = statsSnap && statsSnap.key === key;
-        const curPos = sameTrack ? Math.max(0, now - statsSnap.start) : -1;
-        const sameSnap = sameTrack && statsSnap.date === c.date && statsSnap.progressMs === c.progressMs;
-        const smallDrift = sameTrack && Math.abs(c.progressMs - curPos) < 8000;
-        if (sameSnap || smallDrift) {
-          statsSnap.date = c.date;
-          statsSnap.progressMs = c.progressMs;
-        } else {
-          const start = now - c.progressMs;
-          statsSnap = { key, date: c.date, progressMs: c.progressMs, start, end: start + c.track.durationMs };
-        }
-        fromStats = true;
-        found = {
-          song: c.track.name,
-          artist: (c.track.artists || []).map((a) => a.name).join(", "),
-          album_art_url: c.track.albums?.[0]?.image,
-          track_id: c.track.externalIds?.spotify?.[0],
-          timestamps: { start: statsSnap.start, end: statsSnap.end }
-        };
-      } else {
-        statsSnap = null;
-      }
-    } catch (err) {
-      console.warn("stats.fm current:", err);
-    }
+    const sc = await statsCurrent();
+    if (sc) { found = sc; fromStats = true; }
   }
   if (!fromStats && found?.timestamps?.end && found.timestamps.end <= Date.now()) found = null;
   if (d) {
-    $("note").textContent = found ? "listening to Spotify"
-      : game ? "playing " + txt(game.name, "a game")
-      : d.discord_status === "offline" ? "currently offline"
-      : "around, doing their thing";
-    renderTrack(found);
+    applyTrack(found, true, discordNote(d, found, game));
   } else if (found) {
-    $("note").textContent = "listening to Spotify";
-    renderTrack(found);
+    applyTrack(found, true, "listening to Spotify");
   } else if (!loaded) {
-    renderTrack(null);
+    applyTrack(null, true);
   }
   presenceBusy = false;
 }
@@ -589,11 +691,11 @@ const clockFmt = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit
 const tick = () => { $("clock").textContent = clockFmt.format(new Date()); };
 
 tick(); setInterval(tick, 15000);
-loadDiscord(); loadRecent(); loadAniList();
-setInterval(() => { if (!document.hidden) loadDiscord(); }, 5000);
+loadDiscord(true); connectLanyard(); loadRecent(); loadAniList();
+setInterval(() => { if (!document.hidden) loadDiscord(); }, 10000);
 setInterval(() => { if (!document.hidden) loadRecent(); }, 60000);
 setInterval(updateProgress, 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); loadDiscord(); loadRecent(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tick(); connectLanyard(); loadDiscord(true); loadRecent(); } });
 </script>
 </body>
 </html>

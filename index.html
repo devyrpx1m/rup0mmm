@@ -246,6 +246,47 @@ setInterval(()=>{
 },1000);
 
 let song=null,lastPlay=null,lastSess=null,busy=false,endedAt=0,statsSnap=null,curArt='',dcLoaded=false;
+let ws=null,wsOpen=false,wsHb=null,wsRetry=1000,wsReconnectTimer=null,idleTimer=null,lastLanyardSpotify=false;
+function stabilizeTrack(next){
+  if(!next?.timestamps?.end||!song?.timestamps?.end)return next;
+  const sameId=(next.track_id&&next.track_id===song.track_id)||(!next.track_id&&next.song===song.song&&next.artist===song.artist);
+  if(sameId&&Math.abs(next.timestamps.start-song.timestamps.start)<1500){
+    return {...next,timestamps:song.timestamps};
+  }
+  return next;
+}
+function applySong(found,dcOk){
+  if(found){
+    if(idleTimer){clearTimeout(idleTimer);idleTimer=null}
+    song=stabilizeTrack(found);
+    renderHero();
+    return;
+  }
+  if(!dcOk&&song)return;
+  if(!song){endedAt=0;renderHero();return}
+  if(!idleTimer){
+    idleTimer=setTimeout(()=>{
+      idleTimer=null;
+      endedAt=0;
+      song=null;
+      renderHero();
+    },2500);
+  }
+}
+function extractDiscordTrack(d){
+  const other=(d.activities||[]).find(a=>a.type===2);
+  if(d.listening_to_spotify&&d.spotify){
+    statsSnap=null;
+    lastLanyardSpotify=true;
+    return {song:d.spotify.song,artist:d.spotify.artist,album:d.spotify.album||'',album_art_url:d.spotify.album_art_url,track_id:d.spotify.track_id,timestamps:d.spotify.timestamps};
+  }
+  lastLanyardSpotify=false;
+  if(other){
+    statsSnap=null;
+    return {song:other.details||other.name,artist:other.state||'',album:'',timestamps:other.timestamps};
+  }
+  return null;
+}
 function renderHero(){
   if(song){
     $('sppill').className='status-pill live';
@@ -287,25 +328,8 @@ function renderHero(){
     :'last music session: —';
 }
 
-async function presence(){
-  if(busy)return;busy=true;
-  let found=null,fromStats=false,dcOk=false;
+async function statsCurrent(){
   try{
-    const {data:d}=await get('https://api.lanyard.rest/v1/users/'+ID+'?_='+Date.now());
-    if(d){
-      dcOk=true;dcLoaded=true;
-      showDiscord(d);
-      const other=(d.activities||[]).find(a=>a.type===2);
-      if(d.listening_to_spotify&&d.spotify){
-        found={song:d.spotify.song,artist:d.spotify.artist,album:d.spotify.album||'',album_art_url:d.spotify.album_art_url,track_id:d.spotify.track_id,timestamps:d.spotify.timestamps};
-        statsSnap=null;
-      }else if(other){
-        found={song:other.details||other.name,artist:other.state||'',album:'',timestamps:other.timestamps};
-        statsSnap=null;
-      }
-    }
-  }catch{if(!dcLoaded)$('dtitle').textContent='Discord unavailable'}
-  if(!found)try{
     const {item:c}=await get(API+'/streams/current?_='+Date.now());
     if(c?.isPlaying&&c.track&&c.track.durationMs>0&&c.progressMs<c.track.durationMs-1000){
       const key=String(c.track.id??c.track.name),now=Date.now();
@@ -315,8 +339,7 @@ async function presence(){
       const smallDrift=sameTrack&&Math.abs(c.progressMs-curPos)<8000;
       if(sameSnap||smallDrift){statsSnap.date=c.date;statsSnap.progressMs=c.progressMs}
       else{const start=now-c.progressMs;statsSnap={key,date:c.date,progressMs:c.progressMs,start,end:start+c.track.durationMs}}
-      fromStats=true;
-      found={
+      return {
         song:c.track.name,
         album:albName(c.track),
         artist:names(c.track),
@@ -324,14 +347,71 @@ async function presence(){
         track_id:c.track.externalIds?.spotify?.[0],
         timestamps:{start:statsSnap.start,end:statsSnap.end}
       };
-    }else statsSnap=null;
+    }
+    statsSnap=null;
   }catch{}
-  if(!fromStats&&found?.timestamps?.end&&found.timestamps.end<=Date.now())found=null;
-  if(found||dcOk||!song){
-    if(!found)endedAt=0;
-    song=found;
-    renderHero();
+  return null;
+}
+
+async function handleLanyard(d){
+  if(!d)return;
+  dcLoaded=true;
+  showDiscord(d);
+  let found=extractDiscordTrack(d),fromStats=false;
+  if(!found){
+    const sc=await statsCurrent();
+    if(sc){found=sc;fromStats=true}
   }
+  if(!fromStats&&found?.timestamps?.end&&found.timestamps.end<=Date.now())found=null;
+  applySong(found,true);
+}
+
+function connectLanyard(){
+  if(ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
+  if(wsReconnectTimer){clearTimeout(wsReconnectTimer);wsReconnectTimer=null}
+  try{
+    ws=new WebSocket('wss://api.lanyard.rest/socket');
+  }catch{return}
+  ws.onmessage=ev=>{
+    let msg;try{msg=JSON.parse(ev.data)}catch{return}
+    if(msg.op===1){
+      wsOpen=true;wsRetry=1000;
+      if(wsHb)clearInterval(wsHb);
+      wsHb=setInterval(()=>{if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({op:3}))},msg.d?.heartbeat_interval||30000);
+      ws.send(JSON.stringify({op:2,d:{subscribe_to_id:ID}}));
+    }else if(msg.op===0&&(msg.t==='INIT_STATE'||msg.t==='PRESENCE_UPDATE')){
+      handleLanyard(msg.d);
+    }
+  };
+  const onClose=()=>{
+    wsOpen=false;ws=null;
+    if(wsHb){clearInterval(wsHb);wsHb=null}
+    if(!wsReconnectTimer){
+      const wait=wsRetry;wsRetry=Math.min(15000,wsRetry*2);
+      wsReconnectTimer=setTimeout(()=>{wsReconnectTimer=null;if(!document.hidden)connectLanyard()},wait);
+    }
+  };
+  ws.onclose=onClose;
+  ws.onerror=()=>{try{ws?.close()}catch{}};
+}
+
+async function presence(forceHttp=false){
+  if(busy)return;busy=true;
+  let found=null,fromStats=false,dcOk=false;
+  if(forceHttp||!wsOpen){
+    try{
+      const {data:d}=await get('https://api.lanyard.rest/v1/users/'+ID+'?_='+Date.now());
+      if(d){dcOk=true;dcLoaded=true;showDiscord(d);found=extractDiscordTrack(d)}
+    }catch{if(!dcLoaded)$('dtitle').textContent='Discord unavailable'}
+  }else if(lastLanyardSpotify){
+    busy=false;return;
+  }
+  if(!found){
+    const sc=await statsCurrent();
+    if(sc){found=sc;fromStats=true}
+  }
+  if(!fromStats&&found?.timestamps?.end&&found.timestamps.end<=Date.now())found=null;
+  applySong(found,dcOk||wsOpen);
   busy=false;
 }
 const mmss=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
@@ -339,7 +419,7 @@ setInterval(()=>{
   const t=song?.timestamps?.end?song.timestamps:null;
   const len=t?Math.max(0,t.end-t.start):0,at=t?Math.min(len,Math.max(0,Date.now()-t.start)):0;
   $('prog').style.width=len?at/len*100+'%':0;
-  if(t&&len&&at>=len&&endedAt!==t.end){endedAt=t.end;presence()}
+  if(t&&len&&at>=len&&endedAt!==t.end){endedAt=t.end;presence(true)}
   $('t0').textContent=mmss(at);$('t1').textContent=mmss(len);
 },1000);
 
@@ -596,11 +676,11 @@ async function load(){
   render();
 }
 
-presence();recent();load();
-setInterval(presence,5000);
-setInterval(recent,60000);
+presence(true);connectLanyard();recent();load();
+setInterval(()=>{if(!document.hidden)presence()},10000);
+setInterval(()=>{if(!document.hidden)recent()},60000);
 setInterval(load,300000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){presence();recent()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){connectLanyard();presence(true);recent()}});
 </script>
 </body>
 </html>
