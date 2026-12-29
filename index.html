@@ -225,20 +225,30 @@ function calcSession(items){
   return {count:sess.length,ms};
 }
 
-let since=0,curDart='';
+let since=0,curDart='',lastDiscord=null,phoneAct=null;
 function showDiscord(d){
+  if(d)lastDiscord=d;
+  d=lastDiscord||{};
   const acts=d.activities||[];
   const a=acts.find(x=>x.type!==2&&x.type!==4),custom=acts.find(x=>x.type===4),u=d.discord_user||{};
-  const verb=a?({0:'gaming',1:'streaming',3:'watching',5:'competing'}[a.type]||'active'):(d.discord_status||'offline');
+  const ph=!a&&phoneAct?.active?phoneAct:null;
+  const verb=a?({0:'gaming',1:'streaming',3:'watching',5:'competing'}[a.type]||'active'):(ph?(ph.state||'active'):(d.discord_status||'offline'));
   const li=a?.assets?.large_image;
   let img=u.avatar?`https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.${u.avatar.startsWith('a_')?'gif':'png'}?size=256`:'';
   if(li?.startsWith('mp:'))img='https://media.discordapp.net/'+li.slice(3);
   else if(li&&!li.includes(':')&&a.application_id)img=`https://cdn.discordapp.com/app-assets/${a.application_id}/${li}.png`;
-  $('dstate').textContent='discord / '+verb;
-  $('dtitle').textContent=a?a.name:(u.global_name||u.username||'yzu');
-  $('dsub').textContent=a?[a.details,a.state].filter(Boolean).join(' · '):(custom?.state||'not doing anything right now');
+  $('dstate').textContent=(ph?'phone / ':'discord / ')+verb;
+  $('dtitle').textContent=a?a.name:(ph?ph.app:(u.global_name||u.username||'yzu'));
+  $('dsub').textContent=a?[a.details,a.state].filter(Boolean).join(' · '):(ph?(ph.title||'active on phone'):(custom?.state||'not doing anything right now'));
   if(img!==curDart){curDart=img;$('dart').innerHTML=img?`<img src="${esc(img)}" alt="">`:''}
-  since=a?.timestamps?.start||0;
+  since=a?.timestamps?.start||(ph?ph.updatedAt:0)||0;
+}
+async function loadPhone(){
+  try{
+    const p=await get('/api/phone?_='+Date.now(),{ms:8000});
+    phoneAct=p?.active?p:null;
+    if(lastDiscord||phoneAct)showDiscord();
+  }catch{}
 }
 setInterval(()=>{
   const m=Math.max(0,Math.floor((Date.now()-since)/60000));
@@ -676,11 +686,12 @@ async function load(){
   render();
 }
 
-presence(true);connectLanyard();recent();load();
+presence(true);connectLanyard();loadPhone();recent();load();
 setInterval(()=>{if(!document.hidden)presence()},10000);
+setInterval(()=>{if(!document.hidden)loadPhone()},15000);
 setInterval(()=>{if(!document.hidden)recent()},60000);
 setInterval(load,300000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){connectLanyard();presence(true);recent()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){connectLanyard();presence(true);loadPhone();recent()}});
 </script>
 </body>
 </html>
